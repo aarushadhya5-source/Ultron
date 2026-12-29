@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ULTRON // AI CORE</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #050608;
+      --panel: #0d1016;
+      --border: #1e2430;
+      --red: #ff2a3c;
+      --red-glow: rgba(255, 42, 60, 0.55);
+      --cyan: #00f0ff;
+      --text: #e8eef5;
+      --muted: #7f8a9e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+    .app { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 12px; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .brand { font-weight: 800; letter-spacing: 3px; color: var(--red); text-shadow: 0 0 12px var(--red-glow); }
+    .status-pill {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: #171c26;
+      border: 1px solid var(--border);
+      color: var(--cyan);
+      letter-spacing: 1px;
+    }
+    .status-pill.awake { color: #fff; background: var(--red); border-color: var(--red); box-shadow: 0 0 14px var(--red-glow); }
+
+    /* ULTRON FACE */
+    .face-card {
+      position: relative;
+      background: radial-gradient(circle at center, #18080c 0%, #07080b 75%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+    }
+    .ultron-svg { width: 220px; height: 190px; filter: drop-shadow(0 0 18px rgba(255,42,60,0.35)); }
+    .eye-glow { transition: transform 0.08s linear, fill 0.2s; }
+    .jaw { transition: transform 0.07s linear; transform-origin: center; }
+    .speaking .eye-glow { filter: drop-shadow(0 0 12px #ff2a3c); }
+    .status-text {
+      margin-top: 8px;
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    /* ACTION LAUNCH BANNER */
+    #actionBanner {
+      display: none;
+      background: rgba(255, 42, 60, 0.14);
+      border: 1px solid var(--red);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+    #actionBanner a {
+      display: inline-block;
+      margin-top: 8px;
+      background: var(--red);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 8px;
+      box-shadow: 0 0 14px var(--red-glow);
+    }
+
+    /* CONTROLS */
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      background: #131823;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    button:active { transform: scale(0.97); }
+    button.active { background: var(--red); border-color: var(--red); color: #fff; box-shadow: 0 0 12px var(--red-glow); }
+    button.cyan-active { background: #004c54; border-color: var(--cyan); color: #fff; }
+
+    /* CAMERA HAND TRACKING */
+    .cam-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .cam-wrap.show { display: block; }
+    video, canvas#handCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    .cam-hud {
+      position: absolute;
+      top: 8px; left: 8px;
+      font-size: 11px;
+      background: rgba(0,0,0,0.65);
+      color: var(--cyan);
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(0,240,255,0.4);
+    }
+
+    /* CLAP METER */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .panel h3 { font-size: 12px; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; }
+    .meter-bg { width: 100%; height: 10px; background: #171c26; border-radius: 99px; overflow: hidden; }
+    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--red)); transition: width 0.05s; }
+    input[type="range"] { width: 100%; accent-color: var(--red); }
+
+    /* CHAT & INPUT */
+    .log {
+      max-height: 150px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+    }
+    .msg { padding: 8px 10px; border-radius: 8px; line-height: 1.35; }
+    .msg.u { background: #1b1014; border-left: 3px solid var(--red); }
+    .msg.me { background: #111827; border-left: 3px solid var(--cyan); }
+    .row { display: flex; gap: 6px; }
+    input[type="text"], input[type="password"] {
+      flex: 1;
+      background: #080b10;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    /* TASKS */
+    .task-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      background: #121722;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .task-item.done span { text-decoration: line-through; color: var(--muted); }
+    .task-actions { display: flex; gap: 6px; }
+    .task-actions button { padding: 4px 8px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">ULTRON</div>
+      <div id="statusPill" class="status-pill">STANDBY</div>
+    </header>
+
+    <!-- ULTRON CYBERNETIC FACE -->
+    <div class="face-card" id="faceCard">
+      <svg class="ultron-svg" viewBox="0 0 220 190" xmlns="http://www.w3.org/2000/svg">
+        <!-- Helmet / Head -->
+        <path d="M55,30 C55,8 165,8 165,30 L178,95 L155,158 L110,180 L65,158 L42,95 Z" fill="#181c24" stroke="#364052" stroke-width="2.5"/>
+        <path d="M72,38 L148,38 L160,92 L140,145 L110,162 L80,145 L60,92 Z" fill="#0d1016" stroke="#2a3240" stroke-width="1.5"/>
+        <!-- Forehead ridge -->
+        <polygon points="110,16 122,42 110,64 98,42" fill="#232936" stroke="#3e495e" stroke-width="1"/>
+        <!-- Eye sockets -->
+        <polygon points="62,74 102,84 96,98 66,92" fill="#050608" stroke="#ff2a3c" stroke-width="1.2"/>
+        <polygon points="158,74 118,84 124,98 154,92" fill="#050608" stroke="#ff2a3c" stroke-width="1.2"/>
+        <!-- Tracking glowing eyes -->
+        <circle id="eyeL" class="eye-glow" cx="84" cy="88" r="5" fill="#ff2a3c"/>
+        <circle id="eyeR" class="eye-glow" cx="136" cy="88" r="5" fill="#ff2a3c"/>
+        <!-- Cheek vents -->
+        <line x1="62" y1="112" x2="90" y2="120" stroke="#ff2a3c" stroke-width="2" opacity="0.65"/>
+        <line x1="158" y1="112" x2="130" y2="120" stroke="#ff2a3c" stroke-width="2" opacity="0.65"/>
+        <!-- Animated Jaw / Mouth Core -->
+        <g id="jaw" class="jaw">
+          <polygon points="84,128 136,128 128,150 92,150" fill="#090b10" stroke="#ff2a3c" stroke-width="1.5"/>
+          <rect id="mouthBar" x="92" y="137" width="36" height="4" rx="2" fill="#ff2a3c" opacity="0.9"/>
+        </g>
+      </svg>
+      <div id="statusText" class="status-text">Tap Clap Mode or Voice Mode to begin</div>
+    </div>
+
+    <!-- 1-TAP APP LAUNCH BANNER (For Android Chrome intent fallback) -->
+    <div id="actionBanner">
+      <div id="actionLabel" style="font-size:13px;">Ready to launch</div>
+      <a id="actionLink" href="#" target="_blank" rel="noopener">OPEN APP</a>
+    </div>
+
+    <!-- MAIN CONTROLS -->
+    <div class="btn-grid">
+      <button id="btnClap">👏 Start Clap Wake</button>
+      <button id="btnVoice">🎙 Start Voice Chat</button>
+      <button id="btnCam">✋ Hand Tracking</button>
+      <button id="btnWake">⚡ Manual Wake</button>
+    </div>
+
+    <!-- LIVE FRONT-CAMERA HAND TRACKING -->
+    <div class="cam-wrap" id="camWrap">
+      <video id="video" playsinline muted></video>
+      <canvas id="handCanvas"></canvas>
+      <div class="cam-hud" id="handHud">HANDS: 0</div>
+    </div>
+
+    <!-- DOUBLE-CLAP SENSITIVITY -->
+    <div class="panel">
+      <h3>Double-Clap Mic Level (<span id="clapVal">0</span> / <span id="threshVal">42</span>)</h3>
+      <div class="meter-bg"><div id="meterFill" class="meter-fill"></div></div>
+      <input type="range" id="threshSlider" min="15" max="90" value="42" />
+    </div>
+
+    <!-- VOICE / COMMAND LOG -->
+    <div class="panel">
+      <h3>Command Console</h3>
+      <div class="log" id="log"></div>
+      <div class="row">
+        <input type="text" id="textCmd" placeholder="Try: Open Spotify, What are my tasks..." />
+        <button id="btnSend">Send</button>
+      </div>
+      <div class="row">
+        <input type="password" id="geminiKey" placeholder="Optional Gemini API Key for smart chat" />
+        <button id="btnSaveKey">Save</button>
+      </div>
+    </div>
+
+    <!-- PENDING TASKS -->
+    <div class="panel">
+      <h3>Pending Tasks</h3>
+      <div id="taskList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <div class="row">
+        <input type="text" id="newTaskInput" placeholder="Add new task..." />
+        <button id="btnAddTask">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- STATE & DOM ----------
+    const statusPill = document.getElementById('statusPill');
+    const statusText = document.getElementById('statusText');
+    const faceCard = document.getElementById('faceCard');
+    const eyeL = document.getElementById('eyeL');
+    const eyeR = document.getElementById('eyeR');
+    const mouthBar = document.getElementById('mouthBar');
+    const jaw = document.getElementById('jaw');
+    const logEl = document.getElementById('log');
+    const actionBanner = document.getElementById('actionBanner');
+    const actionLabel = document.getElementById('actionLabel');
+    const actionLink = document.getElementById('actionLink');
+
+    let isAwake = false;
+    let clapActive = false;
+    let voiceActive = false;
+    let camActive = false;
+    let audioCtx = null, micStream = null, analyser = null, clapRAF = null;
+    let lastClapTime = 0, clapCount = 0;
+    let recognition = null;
+    let talkInterval = null;
+
+    // ---------- TASKS (localStorage) ----------
+    let tasks = JSON.parse(localStorage.getItem('ultron_tasks') || 'null') || [
+      { text: 'Revise Class 11 Chemistry Hydrocarbons', done: false },
+      { text: 'Practice Sequence & Series questions', done: false },
+      { text: 'Stay off Instagram until Jan 31, 2027', done: false }
+    ];
+
+    function saveTasks() {
+      localStorage.setItem('ultron_tasks', JSON.stringify(tasks));
+      renderTasks();
+    }
+
+    function renderTasks() {
+      const list = document.getElementById('taskList');
+      list.innerHTML = '';
+      tasks.forEach((t, i) => {
+        const div = document.createElement('div');
+        div.className = 'task-item' + (t.done ? ' done' : '');
+        div.innerHTML = `
+          <span>${t.text}</span>
+          <div class="task-actions">
+            <button onclick="toggleTask(${i})">${t.done ? 'Undo' : 'Done'}</button>
+            <button onclick="deleteTask(${i})">✕</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+    window.toggleTask = (i) => { tasks[i].done = !tasks[i].done; saveTasks(); };
+    window.deleteTask = (i) => { tasks.splice(i, 1); saveTasks(); };
+    document.getElementById('btnAddTask').onclick = () => {
+      const inp = document.getElementById('newTaskInput');
+      if (inp.value.trim()) {
+        tasks.push({ text: inp.value.trim(), done: false });
+        inp.value = '';
+        saveTasks();
+      }
+    };
+    renderTasks();
+
+    // ---------- LOGGING & SPEECH ----------
+    function addLog(who, text) {
+      const d = document.createElement('div');
+      d.className = 'msg ' + who;
+      d.textContent = (who === 'u' ? 'ULTRON: ' : 'YOU: ') + text;
+      logEl.appendChild(d);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function speak(text, onEnd) {
+      addLog('u', text);
+      statusText.textContent = text;
+      if (!('speechSynthesis' in window)) { if (onEnd) onEnd(); return; }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 0.92;
+      utter.pitch = 0.65; // Deep Ultron voice
+      utter.onstart = () => {
+        faceCard.classList.add('speaking');
+        talkInterval = setInterval(() => {
+          const h = 3 + Math.random() * 11;
+          mouthBar.setAttribute('height', h);
+          mouthBar.setAttribute('y', 139 - h / 2);
+          jaw.style.transform = `translateY(${Math.random() * 4}px)`;
+        }, 70);
+      };
+      utter.onend = () => {
+        faceCard.classList.remove('speaking');
+        clearInterval(talkInterval);
+        mouthBar.setAttribute('height', 4);
+        mouthBar.setAttribute('y', 137);
+        jaw.style.transform = 'translateY(0)';
+        if (onEnd) onEnd();
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function wakeUp(source) {
+      isAwake = true;
+      statusPill.textContent = 'AWAKE';
+      statusPill.classList.add('awake');
+      speak(`Systems online via ${source}. What is your command?`, () => {
+        if (clapActive) stopClap();
+        if (!voiceActive) startVoice();
+      });
+    }
+
+    // ---------- LAUNCH HELPERS (Spotify & WhatsApp) ----------
+    function showLaunch(label, url) {
+      actionLabel.textContent = label;
+      actionLink.href = url;
+      actionBanner.style.display = 'block';
+      // Attempt direct open (Chrome may require tapping the banner if triggered without a tap)
+      try { window.open(url, '_blank'); } catch (e) {}
+    }
+
+    // ---------- COMMAND PROCESSOR ----------
+    async function handleCommand(raw) {
+      const cmd = raw.trim();
+      if (!cmd) return;
+      addLog('me', cmd);
+      const low = cmd.toLowerCase();
+
+      if (low.includes('ultron wake') || low === 'wake up') {
+        wakeUp('voice command');
+        return;
+      }
+
+      if (low.includes('open spotify')) {
+        const url = 'intent://open.spotify.com/#Intent;scheme=https;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com;end';
+        showLaunch('Tap below if Spotify does not open automatically:', url);
+        speak('Opening Spotify.');
+        return;
+      }
+
+      if (low.includes('whatsapp') && (low.includes('message') || low.includes('send') || low.includes('text'))) {
+        const cleaned = cmd.replace(/.*?(message|send|text)/i, '').replace(/on whatsapp|in whatsapp|to/gi, '').trim();
+        const msgText = encodeURIComponent(cleaned || 'Hey');
+        const url = `https://wa.me/?text=${msgText}`;
+        showLaunch('Tap below to pick a contact & send on WhatsApp:', url);
+        speak(`WhatsApp message prepared: ${cleaned || 'Hey'}. Select your contact to send.`);
+        return;
+      }
+
+      if (low.includes('open whatsapp')) {
+        const url = 'https://wa.me/';
+        showLaunch('Tap below if WhatsApp does not open automatically:', url);
+        speak('Opening WhatsApp.');
+        return;
+      }
+
+      if (low.includes('task') || low.includes('pending') || low.includes('remind')) {
+        if (low.startsWith('add task')) {
+          const item = cmd.replace(/add task/i, '').trim();
+          if (item) {
+            tasks.push({ text: item, done: false });
+            saveTasks();
+            speak(`Added task: ${item}.`);
+            return;
+          }
+        }
+        const pending = tasks.filter(t => !t.done).map(t => t.text);
+        if (pending.length === 0) {
+          speak('You have zero pending tasks.');
+        } else {
+          speak(`You have ${pending.length} pending tasks: ` + pending.join('. '));
+        }
+        return;
+      }
+
+      // Optional Gemini API chat
+      const apiKey = localStorage.getItem('ultron_gemini_key');
+      if (apiKey) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `You are ULTRON, a concise, sharp robotic AI assistant. Answer in 1-2 short sentences: ${cmd}` }] }]
+            })
+          });
+          const data = await res.json();
+          const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Unable to reach neural core.';
+          speak(reply);
+          return;
+        } catch (err) {
+          speak('Network error contacting neural core.');
+          return;
+        }
+      }
+
+      speak(`Command received: ${cmd}. Add a Gemini API key below for full AI conversation, or say open Spotify, open WhatsApp, or pending tasks.`);
+    }
+
+    // ---------- DOUBLE-CLAP DETECTION ----------
+    const threshSlider = document.getElementById('threshSlider');
+    const threshVal = document.getElementById('threshVal');
+    const clapVal = document.getElementById('clapVal');
+    const meterFill = document.getElementById('meterFill');
+    threshSlider.oninput = () => threshVal.textContent = threshSlider.value;
+
+    async function startClap() {
+      if (voiceActive) stopVoice();
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        clapActive = true;
+        document.getElementById('btnClap').classList.add('active');
+        document.getElementById('btnClap').textContent = '⏹ Stop Clap Wake';
+        statusText.textContent = 'Listening for DOUBLE CLAP...';
+
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const loop = () => {
+          if (!clapActive) return;
+          analyser.getByteFrequencyData(data);
+          let peak = 0;
+          for (let i = 0; i < data.length; i++) if (data[i] > peak) peak = data[i];
+          const level = Math.round((peak / 255) * 100);
+          clapVal.textContent = level;
+          meterFill.style.width = level + '%';
+
+          const now = Date.now();
+          if (level > Number(threshSlider.value) && now - lastClapTime > 160) {
+            if (now - lastClapTime < 900) {
+              clapCount++;
+            } else {
+              clapCount = 1;
+            }
+            lastClapTime = now;
+            if (clapCount >= 2) {
+              clapCount = 0;
+              wakeUp('double clap');
+              return;
+            }
+          }
+          clapRAF = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch (err) {
+        statusText.textContent = 'Mic blocked — open on HTTPS (GitHub Pages)';
+      }
+    }
+
+    function stopClap() {
+      clapActive = false;
+      cancelAnimationFrame(clapRAF);
+      if (micStream) micStream.getTra
